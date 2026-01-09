@@ -1,11 +1,12 @@
 import { auth } from "@clerk/nextjs/server";
-// import axios from "axios";
-import { NextResponse, type NextRequest } from "next/server";
+import axios from "axios";
+import { NextResponse, NextRequest } from "next/server";
 import { exchangeCodeForToken, getAccountInfo } from "~/lib/aurinko";
 import { db } from "~/server/db";
+import { waitUntil } from "@vercel/functions";
 
 export const GET = async (req: NextRequest) => {
-  const { userId } = await auth();
+  const { userId, getToken } = await auth();
   if (!userId) {
     return new Response("User not authenticated", { status: 401 });
   }
@@ -34,30 +35,39 @@ export const GET = async (req: NextRequest) => {
   await db.account.upsert({
     where: { id: exchangeCodeForTokenResult.accountId.toString() },
     update: {
-      accessToken: exchangeCodeForTokenResult.accessToken,
+      token: exchangeCodeForTokenResult.accessToken,
     },
     create: {
       id: exchangeCodeForTokenResult.accountId.toString(),
       userId,
       emailAddress: accountDetails?.email,
       name: accountDetails.name,
-      accessToken: exchangeCodeForTokenResult.accessToken,
+      token: exchangeCodeForTokenResult.accessToken,
+      provider: accountDetails.serviceProvider,
     },
   });
 
-  // axios
-  //   .post("http://localhost:3000/api/initial-sync", {
-  //     accountId: exchangeCodeForTokenResult.accountId.toString(),
-  //     userId,
-  //   })
-  //   .then(() => {
-  //     console.log("Initial sync triggered successfully");
-  //   });
-
-  // await axios.post(`${process.env.NEXT_PUBLIC_URL}/api/initial-sync`, {
-  //   accountId: exchangeCodeForTokenResult.accountId.toString(),
-  //   userId,
-  // });
+  const token = await getToken();
+  waitUntil(
+    axios
+      .post(
+        `${process.env.NEXT_PUBLIC_URL}/api/initial-sync`,
+        {
+          accountId: exchangeCodeForTokenResult.accountId.toString(),
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      )
+      .then(() => {
+        console.log("Initial sync triggered successfully");
+      })
+      .catch((error) => {
+        console.error("Error triggering initial sync:", error);
+      }),
+  );
 
   return NextResponse.redirect(new URL("/mail", req.url));
 };

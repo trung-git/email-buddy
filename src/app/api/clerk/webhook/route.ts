@@ -13,7 +13,7 @@ export const POST = async (req: Request) => {
   await db.user.create({
     data: {
       id,
-      emailAddress: emailAddress,
+      emailAddress,
       firstName,
       lastName,
       imageUrl,

@@ -8,8 +8,6 @@ const LinkAccountButton = () => {
   return (
     <Button
       onClick={async () => {
-        console.log("Im in on click");
-
         const authUrl = await getAurinkoAuthUrl("Google");
         console.log("Redirecting to:", authUrl);
         window.location.href = authUrl;

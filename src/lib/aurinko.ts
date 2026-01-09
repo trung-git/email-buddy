@@ -28,7 +28,7 @@ export const getAurinkoAuthUrl = async (
     returnUrl: `${process.env.NEXT_PUBLIC_URL}/api/aurinko/callback`,
     responseType: "code",
     serviceType: serviceType,
-    scope: "Mail.Read Mail.ReadWrite Mail.Send Mail.Drafts Mail.All",
+    scopes: "Mail.ReadWrite Mail.Send Mail.Drafts",
     recycle: "true",
   });
 
@@ -58,14 +58,18 @@ export const exchangeCodeForToken = async (
     console.log("Token exchange response:", res.data);
     return res.data;
   } catch (error) {
-    console.error("Error exchanging code for token:", error);
+    if (axios.isAxiosError(error) && error.response) {
+      console.error("Error exchanging code for token:", error.response.data);
+    } else {
+      console.error("Error exchanging code for token:", error);
+    }
     throw error;
   }
 };
 
 export const getAccountInfo = async (
   accessToken: string,
-): Promise<{ email: string; name: string }> => {
+): Promise<{ email: string; name: string; serviceProvider: string }> => {
   try {
     const res = await axios.get(`${process.env.AURINKO_ACCOUNT_DETAILS_URL}`, {
       headers: {
@@ -77,6 +81,34 @@ export const getAccountInfo = async (
     return res.data;
   } catch (error) {
     console.error("Error fetching account info:", error);
+    throw error;
+  }
+};
+
+export const initEmailSync = async (
+  accessToken: string,
+): Promise<{
+  ready: boolean;
+  syncDeletedToken: string;
+  syncUpdatedToken: string;
+}> => {
+  try {
+    const res = await axios.post(
+      `${process.env.AURINKO_INIT_EMAIL_SYNC}`,
+      {
+        daysWithin: 30,
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      },
+    );
+
+    console.log("Email sync initiated:", res.data);
+    return res.data;
+  } catch (error) {
+    console.error("Error initiating email sync:", error);
     throw error;
   }
 };
